@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magma Blade Ball: Ultra Edition</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      background: radial-gradient(circle at center, #1a0b08 0%, #06070a 100%);
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #gameContainer {
+      position: relative;
+      width: 900px;
+      height: 640px;
+      border: 3px solid #ff5500;
+      border-radius: 16px;
+      box-shadow: 0 0 45px rgba(255, 69, 0, 0.45), inset 0 0 20px rgba(0,0,0,0.8);
+      background: #10131c;
+    }
+    canvas { display: block; border-radius: 13px; }
+
+    /* TOP HUD */
+    #topBar {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .stat-group { display: flex; gap: 10px; }
+    .stat-pill {
+      background: linear-gradient(180deg, rgba(24, 28, 42, 0.92), rgba(12, 14, 22, 0.95));
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .tp-color { color: #00ffcc; border-color: rgba(0, 255, 204, 0.35); }
+    .coin-color { color: #ffd700; border-color: rgba(255, 215, 0, 0.35); }
+    .pwr-color { color: #ff7b00; border-color: rgba(255, 123, 0, 0.35); }
+    .pet-color { color: #e08aff; border-color: rgba(224, 138, 255, 0.35); }
+
+    /* POPUP MODALS */
+    .modal {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 500px;
+      background: linear-gradient(180deg, #1b2030 0%, #10131d 100%);
+      border: 2px solid #ff6a00;
+      border-radius: 16px;
+      padding: 26px;
+      text-align: center;
+      z-index: 20;
+      box-shadow: 0 15px 50px rgba(0,0,0,0.9), 0 0 25px rgba(255, 106, 0, 0.3);
+    }
+    .hidden { display: none !important; }
+    .modal h2 {
+      font-size: 26px;
+      background: linear-gradient(90deg, #ffae00, #ff4500);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+    .modal p { font-size: 14px; color: #c8cdd8; margin-bottom: 18px; }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .shop-item {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .shop-item h4 { font-size: 15px; margin-bottom: 4px; }
+    .shop-item small { font-size: 12px; color: #aab2c0; margin-bottom: 10px; }
+
+    button {
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #fff;
+      background: linear-gradient(45deg, #ff4500, #ff8c00);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(255, 69, 0, 0.35);
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    button:hover { transform: scale(1.05); box-shadow: 0 6px 18px rgba(255, 69, 0, 0.6); }
+    button.secondary { background: #2d3448; box-shadow: none; }
+    button.equipped { background: #00a878; box-shadow: none; cursor: default; }
+
+    /* GAME OVER OVERLAY */
+    #gameOverScreen {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 10, 16, 0.86);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      z-index: 25;
+      border-radius: 13px;
+    }
+    #gameOverScreen h1 { font-size: 48px; margin-bottom: 10px; text-shadow: 0 4px 20px rgba(0,0,0,0.8); }
+    #gameOverScreen p { font-size: 18px; color: #eee; margin-bottom: 26px; }
+
+    #bottomHint {
+      position: absolute;
+      bottom: 12px;
+      width: 100%;
+      text-align: center;
+      font-size: 13px;
+      color: rgba(255,255,255,0.8);
+      pointer-events: none;
+      text-shadow: 0 2px 4px #000;
+    }
+  </style>
+</head>
+<body>
+
+<div id="gameContainer">
+  <canvas id="gameCanvas" width="900" height="640"></canvas>
+
+  <!-- TOP HUD -->
+  <div id="topBar">
+    <div class="stat-group">
+      <div class="stat-pill tp-color">⚡ Train Pts: <span id="tpVal">0</span></div>
+      <div class="stat-pill coin-color">🪙 Coins: <span id="coinVal">50</span></div>
+    </div>
+    <div class="stat-group">
+      <div class="stat-pill pwr-color">⚔️ Sword Lv.<span id="swordLvVal">1</span> (<span id="swordNameVal">Cyber Cyan</span>)</div>
+      <div class="stat-pill pet-color">🐾 Pet: <span id="petNameVal">None (1x)</span></div>
+    </div>
+  </div>
+
+  <!-- PET HATCHERY MODAL -->
+  <div id="petModal" class="modal hidden">
+    <h2>🥚 Magma Pet Hatchery</h2>
+    <p>Hatch an egg to summon an animated companion that multiplies your Train Points!</p>
+    <div class="shop-item" style="margin-bottom: 16px;">
+      <h4>🔥 Magma Egg (Cost: 50 Coins)</h4>
+      <small>50% Ember Imp (2x TP) • 35% Lava Drake (3.5x TP) • 15% Solar Phoenix (6x TP)</small>
+      <button id="hatchBtn">HATCH EGG (50 🪙)</button>
+    </div>
+    <p id="hatchResult" style="color: #00ffcc; font-weight: bold; min-height: 20px;"></p>
+    <button class="secondary" onclick="closeModals()">Close</button>
+  </div>
+
+  <!-- SWORD SKIN ARMORY MODAL -->
+  <div id="skinModal" class="modal hidden">
+    <h2>🗡️ Sword Skin Armory</h2>
+    <p>Unlock legendary blades with custom slash trails, wider reach, and bonus Train Points!</p>
+    <div class="shop-grid" id="skinGrid"></div>
+    <button class="secondary" onclick="closeModals()">Close</button>
+  </div>
+
+  <!-- MATCH RESULT SCREEN -->
+  <div id="gameOverScreen" class="hidden">
+    <h1 id="resultTitle">VICTORY!</h1>
+    <p id="resultSub">You earned +75 Coins!</p>
+    <button id="returnLobbyBtn" style="font-size: 18px; padding: 14px 34px;">RETURN TO LOBBY</button>
+  </div>
+
+  <div id="bottomHint">Move: <b>WASD / Arrows</b> • Slash / Train: <b>SPACE or Click</b> • Step onto glowing pads to open shops or enter Arena!</div>
+</div>
+
+<script>
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  // --- SYNTHESIZED SOUND EFFECTS (No external files needed!) ---
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playSound(type) {
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === "slash") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+      osc.start(now); osc.stop(now + 0.14);
+    } else if (type === "parry") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(750, now);
+      osc.frequency.exponentialRampToValueAtTime(1350, now + 0.18);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+      osc.start(now); osc.stop(now + 0.18);
+    } else if (type === "dummy") {
+      osc.type = "square";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.1);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+      osc.start(now); osc.stop(now + 0.1);
+    } else if (type === "hatch") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(660, now + 0.1);
+      osc.frequency.setValueAtTime(880, now + 0.2);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+      osc.start(now); osc.stop(now + 0.35);
+    } else if (type === "boom") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(35, now + 0.45);
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+      osc.start(now); osc.stop(now + 0.45);
+    }
+  }
+
+  // --- SWORD SKINS CATALOG ---
+  const SWORD_SKINS = [
+    { id: "cyan", name: "Cyber Katana", color: "#00e5ff", bladeColor: "#e0f7fa", hiltColor: "#0077b6", cost: 0, reachBonus: 0, tpBonus: 1 },
+    { id: "magma", name: "Magma Cleaver", color: "#ff4500", bladeColor: "#ffb703", hiltColor: "#6a040f", cost: 75, reachBonus: 8, tpBonus: 2 },
+    { id: "void", name: "Void Reaver", color: "#c77dff", bladeColor: "#f72585", hiltColor: "#3c096c", cost: 180, reachBonus: 15, tpBonus: 4 },
+    { id: "solar", name: "Solar Excalibur", color: "#ffd700", bladeColor: "#ffffff", hiltColor: "#e85d04", cost: 350, reachBonus: 24, tpBonus: 7 }
+  ];
+
+  // --- SAVE DATA ---
+  let saveData = JSON.parse(localStorage.getItem("magmaBladeUltraSave")) || {
+    tp: 0,
+    coins: 50,
+    ownedSkins: ["cyan"],
+    equippedSkin: "cyan",
+    pet: null
+  };
+
+  function saveGame() {
+    localStorage.setItem("magmaBladeUltraSave", JSON.stringify(saveData));
+    updateTopHUD();
+  }
+
+  function getEquippedSkin() {
+    return SWORD_SKINS.find(s => s.id === saveData.equippedSkin) || SWORD_SKINS[0];
+  }
+
+  function getSwordLevel() {
+    return Math.floor(saveData.tp / 25) + 1;
+  }
+
+  function updateTopHUD() {
+    document.getElementById("tpVal").textContent = Math.floor(saveData.tp);
+    document.getElementById("coinVal").textContent = Math.floor(saveData.coins);
+    document.getElementById("swordLvVal").textContent = getSwordLevel();
+    document.getElementById("swordNameVal").textContent = getEquippedSkin().name;
+    if (saveData.pet) {
+      document.getElementById("petNameVal").textContent = `${saveData.pet.name} (${saveData.pet.mult}x)`;
+    } else {
+      document.getElementById("petNameVal").textContent = "None (1x)";
+    }
+  }
+
+  // --- GAME STATE & TIMERS ---
+  let gameState = "LOBBY";
+  let modalOpen = false;
+  let globalTime = 0;
+  const keys = {};
+  let particles = [];
+  let floatingTexts = [];
+  let screenShake = 0;
+
+  const lobbyZones = {
+    dummy: { x: 175, y: 325, radius: 34, hitFlash: 0, wobble: 0 },
+    petPad: { x: 450, y: 130, radius: 48, label: "PET HATCHERY" },
+    skinPad: { x: 725, y: 325, radius: 48, label: "SWORD ARMORY" },
+    portalPad: { x: 450, y: 520, radius: 54, label: "MAGMA ARENA" }
+  };
+  let padCooldown = 0;
+
+  const arena = { x: 450, y: 325, radius: 270 };
+
+  const player = {
+    name: "YOU",
+    x: 450, y: 325,
+    radius: 20,
+    speed: 4.4,
+    parryActive: 0,
+    parryMax: 14,
+    parryCooldown: 0,
+    facingAngle: 0,
+    walkCycle: 0,
+    petOrbitAngle: 0
+  };
+
+  let bot = {};
+  let ball = {};
+
+  // --- INPUTS ---
+  window.addEventListener("keydown", (e) => {
+    keys[e.key.toLowerCase()] = true;
+    if (e.code === "Space" && !modalOpen && gameState !== "GAMEOVER") {
+      triggerSlash(player);
+    }
+    if (e.key === "Escape" && modalOpen) closeModals();
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys[e.key.toLowerCase()] = false;
+  });
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (modalOpen || gameState === "GAMEOVER") return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    if (gameState === "LOBBY") {
+      player.facingAngle = Math.atan2(my - player.y, mx - player.x);
+    }
+    triggerSlash(player);
+  });
+
+  // --- SLASH / TRAINING ---
+  function triggerSlash(entity) {
+    if (entity.parryCooldown > 0) return;
+    entity.parryActive = entity.parryMax;
+    entity.parryCooldown = 32;
+    playSound("slash");
+
+    if (entity === player && gameState === "LOBBY") {
+      const dummy = lobbyZones.dummy;
+      const dist = Math.hypot(player.x - dummy.x, player.y - dummy.y);
+      const skin = getEquippedSkin();
+      const reach = player.radius + dummy.radius + 42 + skin.reachBonus;
+
+      if (dist <= reach) {
+        dummy.hitFlash = 10;
+        dummy.wobble = 14;
+        playSound("dummy");
+        const petMult = saveData.pet ? saveData.pet.mult : 1;
+        const gainedTP = Math.round(1 * skin.tpBonus * petMult);
+        saveData.tp += gainedTP;
+        saveData.coins += 1;
+        saveGame();
+
+        screenShake = 5;
+        spawnParticles(dummy.x, dummy.y, skin.color, 14, 2.2);
+        floatingTexts.push({
+          x: dummy.x,
+          y: dummy.y - 42,
+          text: `+${gainedTP} TP! (+1 🪙)`,
+          color: "#00ffcc",
+          life: 48
+        });
+      }
+    }
+  }
+
+  // --- MODALS ---
+  function openPetModal() {
+    modalOpen = true;
+    document.getElementById("hatchResult").textContent = "";
+    document.getElementById("petModal").classList.remove("hidden");
+  }
+
+  function openSkinModal() {
+    modalOpen = true;
+    renderSkinShop();
+    document.getElementById("skinModal").classList.remove("hidden");
+  }
+
+  function closeModals() {
+    modalOpen = false;
+    padCooldown = 55;
+    document.getElementById("petModal").classList.add("hidden");
+    document.getElementById("skinModal").classList.add("hidden");
+  }
+
+  document.getElementById("hatchBtn").addEventListener("click", () => {
+    const resultEl = document.getElementById("hatchResult");
+    if (saveData.coins < 50) {
+      resultEl.style.color = "#ff4d4d";
+      resultEl.textContent = "Not enough Coins! Train on the dummy or win in the Arena.";
+      return;
+    }
+    saveData.coins -= 50;
+    playSound("hatch");
+    const roll = Math.random();
+    let hatched;
+    if (roll < 0.50) {
+      hatched = { name: "Ember Imp", mult: 2, color: "#ff7b00", wingColor: "#ffb703" };
+    } else if (roll < 0.85) {
+      hatched = { name: "Lava Drake", mult: 3.5, color: "#ff2a00", wingColor: "#ff9e00" };
+    } else {
+      hatched = { name: "Solar Phoenix", mult: 6, color: "#ffd700", wingColor: "#ffffff" };
+    }
+    saveData.pet = hatched;
+    saveGame();
+    resultEl.style.color = "#00ffcc";
+    resultEl.textContent = `🎉 Hatched ${hatched.name} (${hatched.mult}x Train Points)!`;
+  });
+
+  function renderSkinShop() {
+    const grid = document.getElementById("skinGrid");
+    grid.innerHTML = "";
+    SWORD_SKINS.forEach(skin => {
+      const owned = saveData.ownedSkins.includes(skin.id);
+      const equipped = saveData.equippedSkin === skin.id;
+
+      const card = document.createElement("div");
+      card.className = "shop-item";
+      card.innerHTML = `
+        <h4 style="color:${skin.color}">${skin.name}</h4>
+        <small>${skin.tpBonus}x TP • +${skin.reachBonus} Reach</small>
+      `;
+
+      const btn = document.createElement("button");
+      if (equipped) {
+        btn.textContent = "EQUIPPED";
+        btn.className = "equipped";
+      } else if (owned) {
+        btn.textContent = "EQUIP";
+        btn.onclick = () => {
+          saveData.equippedSkin = skin.id;
+          saveGame();
+          renderSkinShop();
+        };
+      } else {
+        btn.textContent = `BUY (${skin.cost} 🪙)`;
+        btn.onclick = () => {
+          if (saveData.coins >= skin.cost) {
+            saveData.coins -= skin.cost;
+            saveData.ownedSkins.push(skin.id);
+            saveData.equippedSkin = skin.id;
+            playSound("hatch");
+            saveGame();
+            renderSkinShop();
+          } else {
+            btn.textContent = "NEED COINS!";
+          }
+        };
+      }
+      card.appendChild(btn);
+      grid.appendChild(card);
+    });
+  }
+
+  // --- ARENA SETUP ---
+  function enterArena() {
+    gameState = "ARENA";
+    player.x = 270;
+    player.y = 325;
+    player.parryActive = 0;
+    player.parryCooldown = 0;
+
+    bot = {
+      name: "MAGMA OVERLORD",
+      x: 630, y: 325,
+      radius: 21,
+      speed: 3.7,
+      color: "#ff2a55",
+      parryActive: 0,
+      parryMax: 14,
+      parryCooldown: 0,
+      facingAngle: Math.PI,
+      walkCycle: 0
+    };
+
+    ball = {
+      x: 450, y: 125,
+      radius: 17,
+      speed: 4.3,
+      target: player,
+      angle: Math.PI / 2,
+      spin: 0
+    };
+    particles = [];
+  }
+
+  document.getElementById("returnLobbyBtn").addEventListener("click", () => {
+    gameState = "LOBBY";
+    player.x = 450;
+    player.y = 325;
+    padCooldown = 55;
+    document.getElementById("gameOverScreen").classList.add("hidden");
+  });
+
+  // --- PARTICLES & HELPERS ---
+  function spawnParticles(x, y, color, count, speedMult = 1) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = (Math.random() * 2.6 + 0.6) * speedMult;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 22 + Math.random() * 14,
+        maxLife: 36,
+        size: Math.random() * 5 + 2.5,
+        color
+      });
+    }
+  }
+
+  function keepInsideCircle(entity, cx, cy, r) {
+    const dx = entity.x - cx;
+    const dy = entity.y - cy;
+    const dist = Math.hypot(dx, dy);
+    const maxDist = r - entity.radius;
+    if (dist > maxDist) {
+      const angle = Math.atan2(dy, dx);
+      entity.x = cx + Math.cos(angle) * maxDist;
+      entity.y = cy + Math.sin(angle) * maxDist;
+    }
+  }
+
+  // --- UPDATE LOOP ---
+  function update() {
+    globalTime += 0.04;
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life--;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 0.85;
+      ft.life--;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    if (screenShake > 0) screenShake--;
+    if (padCooldown > 0) padCooldown--;
+    if (lobbyZones.dummy.hitFlash > 0) lobbyZones.dummy.hitFlash--;
+    if (lobbyZones.dummy.wobble > 0) lobbyZones.dummy.wobble--;
+
+    player.petOrbitAngle += 0.045;
+
+    if (modalOpen || gameState === "GAMEOVER") return;
+
+    // Player Movement
+    let mx = 0, my = 0;
+    if (keys["w"] || keys["arrowup"]) my -= 1;
+    if (keys["s"] || keys["arrowdown"]) my += 1;
+    if (keys["a"] || keys["arrowleft"]) mx -= 1;
+    if (keys["d"] || keys["arrowright"]) mx += 1;
+
+    if (mx !== 0 || my !== 0) {
+      const len = Math.hypot(mx, my);
+      player.x += (mx / len) * player.speed;
+      player.y += (my / len) * player.speed;
+      player.walkCycle += 0.25;
+      if (gameState === "LOBBY") {
+        player.facingAngle = Math.atan2(my, mx);
+      }
+    }
+
+    if (player.parryActive > 0) player.parryActive--;
+    if (player.parryCooldown > 0) player.parryCooldown--;
+
+    // LOBBY STATE
+    if (gameState === "LOBBY") {
+      player.x = Math.max(48, Math.min(canvas.width - 48, player.x));
+      player.y = Math.max(76, Math.min(canvas.height - 48, player.y));
+
+      // Ambient portal sparks
+      if (Math.random() < 0.35) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * lobbyZones.portalPad.radius;
+        spawnParticles(lobbyZones.portalPad.x + Math.cos(a) * r, lobbyZones.portalPad.y + Math.sin(a) * r, "#ff6a00", 1, 0.4);
+      }
+
+      if (padCooldown <= 0) {
+        if (Math.hypot(player.x - lobbyZones.petPad.x, player.y - lobbyZones.petPad.y) < lobbyZones.petPad.radius) {
+          openPetModal();
+        } else if (Math.hypot(player.x - lobbyZones.skinPad.x, player.y - lobbyZones.skinPad.y) < lobbyZones.skinPad.radius) {
+          openSkinModal();
+        } else if (Math.hypot(player.x - lobbyZones.portalPad.x, player.y - lobbyZones.portalPad.y) < lobbyZones.portalPad.radius) {
+          enterArena();
+        }
+      }
+      return;
+    }
+
+    // ARENA STATE
+    if (gameState === "ARENA") {
+      keepInsideCircle(player, arena.x, arena.y, arena.radius);
+      player.facingAngle = Math.atan2(ball.y - player.y, ball.x - player.x);
+
+      // Bot AI
+      const distToBall = Math.hypot(ball.x - bot.x, ball.y - bot.y);
+      const angleFromBall = Math.atan2(bot.y - ball.y, bot.x - ball.x);
+      bot.x += Math.cos(angleFromBall + 0.65) * (bot.speed * 0.72);
+      bot.y += Math.sin(angleFromBall + 0.65) * (bot.speed * 0.72);
+      bot.walkCycle += 0.22;
+      keepInsideCircle(bot, arena.x, arena.y, arena.radius);
+      bot.facingAngle = Math.atan2(ball.y - bot.y, ball.x - bot.x);
+
+      if (bot.parryActive > 0) bot.parryActive--;
+      if (bot.parryCooldown > 0) bot.parryCooldown--;
+
+      if (ball.target === bot && distToBall < 68 && bot.parryCooldown <= 0) {
+        if (Math.random() < 0.85) triggerSlash(bot);
+      }
+
+      // Magma Ball Physics
+      const target = ball.target;
+      const desiredAngle = Math.atan2(target.y - ball.y, target.x - ball.x);
+      let diff = desiredAngle - ball.angle;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      ball.angle += diff * 0.13;
+      ball.spin += 0.12;
+
+      ball.x += Math.cos(ball.angle) * ball.speed;
+      ball.y += Math.sin(ball.angle) * ball.speed;
+
+      const fireColors = ["#ffffff", "#ffea00", "#ff6a00", "#ff1e00"];
+      spawnParticles(ball.x, ball.y, fireColors[Math.floor(Math.random() * 4)], 3, 0.7);
+
+      const d = Math.hypot(ball.x - target.x, ball.y - target.y);
+      const skin = target === player ? getEquippedSkin() : { reachBonus: 0, color: "#ff2a55" };
+      const levelBonus = target === player ? Math.min(getSwordLevel() * 1.5, 22) : 0;
+      const parryRange = target.radius + ball.radius + 25 + skin.reachBonus + levelBonus;
+
+      if (target.parryActive > 0 && d <= parryRange) {
+        playSound("parry");
+        ball.target = (target === player) ? bot : player;
+        const powerBoost = target === player ? (0.65 + getSwordLevel() * 0.08) : 0.65;
+        ball.speed = Math.min(ball.speed + powerBoost, 17);
+        ball.angle = Math.atan2(ball.target.y - ball.y, ball.target.x - ball.x);
+        target.parryCooldown = 10;
+        screenShake = 9;
+        spawnParticles(ball.x, ball.y, skin.color, 24, 2.8);
+      } else if (d <= target.radius + ball.radius - 4) {
+        playSound("boom");
+        screenShake = 20;
+        spawnParticles(target.x, target.y, "#ff4500", 48, 3.8);
+        endArenaMatch(target !== player);
+      }
+    }
+  }
+
+  function endArenaMatch(playerWon) {
+    gameState = "GAMEOVER";
+    const screen = document.getElementById("gameOverScreen");
+    const title = document.getElementById("resultTitle");
+    const sub = document.getElementById("resultSub");
+    screen.classList.remove("hidden");
+
+    if (playerWon) {
+      const reward = 60 + getSwordLevel() * 10;
+      saveData.coins += reward;
+      saveGame();
+      title.textContent = "ARENA VICTORY!";
+      title.style.color = "#00ffcc";
+      sub.textContent = `You shattered the Magma Overlord and earned +${reward} Coins!`;
+    } else {
+      saveData.coins += 10;
+      saveGame();
+      title.textContent = "INCINERATED!";
+      title.style.color = "#ff4500";
+      sub.textContent = "Train your Sword Level in the Lobby for wider parry reach! (+10 Consolation Coins)";
+    }
+  }
+
+  // ==========================================
+  // HIGH-DETAIL CANVAS GRAPHICS RENDERERS
+  // ==========================================
+
+  function drawTorch(x, y) {
+    // Wall bracket
+    ctx.fillStyle = "#3b4254";
+    ctx.fillRect(x - 4, y - 4, 8, 12);
+    // Flickering Flame
+    const flicker = Math.sin(globalTime * 8 + x) * 2;
+    const grad = ctx.createRadialGradient(x, y - 6, 2, x, y - 6, 26 + flicker);
+    grad.addColorStop(0, "rgba(255, 240, 150, 0.95)");
+    grad.addColorStop(0.4, "rgba(255, 100, 0, 0.45)");
+    grad.addColorStop(1, "rgba(255, 50, 0, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y - 6, 26 + flicker, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffea00";
+    ctx.beginPath();
+    ctx.arc(x, y - 6, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawLobby() {
+    // Stone Dojo Base
+    const bgGrad = ctx.createRadialGradient(450, 325, 50, 450, 325, 520);
+    bgGrad.addColorStop(0, "#1c2233");
+    bgGrad.addColorStop(1, "#0d1018");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Beveled Stone Tiles
+    const tileSize = 50;
+    for (let x = 25; x < canvas.width - 25; x += tileSize) {
+      for (let y = 55; y < canvas.height - 25; y += tileSize) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, y, tileSize, tileSize);
+        ctx.fillStyle = ((x + y) / tileSize) % 2 === 0 ? "rgba(255,255,255,0.015)" : "transparent";
+        ctx.fillRect(x, y, tileSize, tileSize);
+      }
+    }
+
+    // Glowing Energy Conduit Lines connecting stations to center
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 120, 0, 0.16)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(lobbyZones.dummy.x, lobbyZones.dummy.y);
+    ctx.lineTo(lobbyZones.skinPad.x, lobbyZones.skinPad.y);
+    ctx.moveTo(lobbyZones.petPad.x, lobbyZones.petPad.y);
+    ctx.lineTo(lobbyZones.portalPad.x, lobbyZones.portalPad.y);
+    ctx.stroke();
+    ctx.restore();
+
+    // Outer Temple Walls
+    ctx.strokeStyle = "#2e364f";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(20, 54, canvas.width - 40, canvas.height - 74);
+
+    // Corner Wall Torches
+    drawTorch(45, 80);
+    drawTorch(canvas.width - 45, 80);
+    drawTorch(45, canvas.height - 45);
+    drawTorch(canvas.width - 45, canvas.height - 45);
+
+    // --- 1. PET HATCHERY PEDESTAL ---
+    drawPedestalPad(lobbyZones.petPad, "#c77dff", "EGG");
+
+    // --- 2. SWORD ARMORY PEDESTAL ---
+    drawPedestalPad(lobbyZones.skinPad, "#00e5ff", "SWORD");
+
+    // --- 3. MAGMA PORTAL VORTEX ---
+    drawPedestalPad(lobbyZones.portalPad, "#ff4500", "PORTAL");
+
+    // --- 4. DETAILED TRAINING DUMMY ---
+    const d = lobbyZones.dummy;
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    if (d.wobble > 0) {
+      ctx.rotate(Math.sin(d.wobble * 1.4) * 0.22);
+    }
+
+    // Ground Shadow & Reach Ring
+    ctx.beginPath();
+    ctx.arc(0, 0, d.radius + 18, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(0, 255, 204, 0.25)";
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Wooden Cross-Arms
+    ctx.fillStyle = "#6f4518";
+    ctx.strokeStyle = "#3d250c";
+    ctx.lineWidth = 3;
+    ctx.fillRect(-38, -7, 76, 14);
+    ctx.strokeRect(-38, -7, 76, 14);
+
+    // Straw Torso / Armor Dummy
+    const dummyGrad = ctx.createRadialGradient(-8, -8, 4, 0, 0, d.radius);
+    dummyGrad.addColorStop(0, d.hitFlash > 0 ? "#ffffff" : "#f4a261");
+    dummyGrad.addColorStop(1, d.hitFlash > 0 ? "#ffe5d9" : "#b5651d");
+    ctx.beginPath();
+    ctx.arc(0, 0, d.radius, 0, Math.PI * 2);
+    ctx.fillStyle = dummyGrad;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#4a2c11";
+    ctx.stroke();
+
+    // Painted Bullseye Target on Dummy
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2);
+    ctx.fillStyle = "#e63946"; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.fillStyle = "#f1faee"; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#e63946"; ctx.fill();
+
+    // Label
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("TRAINING DUMMY", 0, -d.radius - 22);
+    ctx.font = "11px sans-serif";
+    ctx.fillStyle = "#00ffcc";
+    ctx.fillText("Slash with SPACE / Click", 0, d.radius + 28);
+    ctx.restore();
+  }
+
+  function drawPedestalPad(pad, color, iconType) {
+    ctx.save();
+    ctx.translate(pad.x, pad.y);
+
+    // Outer Pulsing Aura
+    const pulse = Math.sin(globalTime * 2) * 4;
+    const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, pad.radius + pulse);
+    grad.addColorStop(0, color + "66");
+    grad.addColorStop(0.7, color + "22");
+    grad.addColorStop(1, "transparent");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, pad.radius + pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating Runic Ring
+    ctx.save();
+    ctx.rotate(globalTime * (iconType === "PORTAL" ? 1.2 : 0.4));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([14, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, pad.radius - 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Center Icon Graphic
+    if (iconType === "EGG") {
+      // Drawn Magma Egg
+      ctx.fillStyle = "#2b193d";
+      ctx.strokeStyle = "#ffd700";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 13, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Egg Spots
+      ctx.fillStyle = "#ff6a00";
+      ctx.beginPath(); ctx.arc(-4, -5, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(4, 3, 3.5, 0, Math.PI * 2); ctx.fill();
+    } else if (iconType === "SWORD") {
+      // Drawn Crossed Blades Icon
+      ctx.save();
+      ctx.rotate(-0.4);
+      ctx.fillStyle = "#e0f7fa";
+      ctx.fillRect(-3, -18, 6, 26);
+      ctx.fillStyle = "#ff9e00";
+      ctx.fillRect(-9, 6, 18, 4);
+      ctx.fillRect(-2, 10, 4, 7);
+      ctx.restore();
+    } else if (iconType === "PORTAL") {
+      // Swirling Vortex Core
+      const vGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+      vGrad.addColorStop(0, "#ffffff");
+      vGrad.addColorStop(0.4, "#ffae00");
+      vGrad.addColorStop(1, "#ff2a00");
+      ctx.fillStyle = vGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22 + Math.sin(globalTime * 4) * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pad Title Banner
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "#000";
+    ctx.shadowBlur = 4;
+    ctx.fillText(pad.label, 0, pad.radius + 18);
+    ctx.restore();
+  }
+
+  function drawArena() {
+    // Animated Bubbling Lava Sea Outside Arena
+    ctx.fillStyle = "#240602";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let i = 0; i < 18; i++) {
+      const lx = (i * 97 + Math.sin(globalTime + i) * 30) % canvas.width;
+      const ly = (i * 73 + Math.cos(globalTime * 0.8 + i) * 25) % canvas.height;
+      const lGrad = ctx.createRadialGradient(lx, ly, 5, lx, ly, 65);
+      lGrad.addColorStop(0, "rgba(255, 90, 0, 0.35)");
+      lGrad.addColorStop(1, "transparent");
+      ctx.fillStyle = lGrad;
+      ctx.beginPath(); ctx.arc(lx, ly, 65, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Obsidian Arena Platform
+    const floorGrad = ctx.createRadialGradient(arena.x, arena.y, 20, arena.x, arena.y, arena.radius);
+    floorGrad.addColorStop(0, "#262b3d");
+    floorGrad.addColorStop(0.75, "#181b28");
+    floorGrad.addColorStop(1, "#3b1208");
+
+    ctx.beginPath();
+    ctx.arc(arena.x, arena.y, arena.radius, 0, Math.PI * 2);
+    ctx.fillStyle = floorGrad;
+    ctx.fill();
+
+    // Glowing Lava Cracks on Arena Floor
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 85, 0, 0.22)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(arena.x + Math.cos(a) * 60, arena.y + Math.sin(a) * 60);
+      ctx.lineTo(arena.x + Math.cos(a + 0.15) * 160, arena.y + Math.sin(a + 0.15) * 160);
+      ctx.lineTo(arena.x + Math.cos(a - 0.05) * (arena.radius - 10), arena.y + Math.sin(a - 0.05) * (arena.radius - 10));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Arena Molten Rim
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = "#ff4500";
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#ffea00";
+    ctx.stroke();
+
+    // Center Arena Emblem & Speed Readout
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(arena.x, arena.y, 95, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`BALL SPEED: ${ball.speed.toFixed(1)}`, arena.x, arena.y + 7);
+  }
+
+  function drawDetailedSword(skin, isSwinging, swingProgress) {
+    ctx.save();
+    // Swing rotation arc
+    if (isSwinging) {
+      const swingAngle = -1.3 + swingProgress * 2.6;
+      ctx.rotate(swingAngle);
+    } else {
+      ctx.rotate(0.45);
+    }
+
+    const bladeLen = 32 + skin.reachBonus * 0.5;
+
+    // Hilt & Pommel
+    ctx.fillStyle = skin.hiltColor;
+    ctx.fillRect(12, -3, 10, 6);
+    // Crossguard
+    ctx.fillStyle = skin.color;
+    ctx.fillRect(21, -8, 4, 16);
+
+    // Metallic / Energy Blade
+    ctx.beginPath();
+    ctx.moveTo(25, -4);
+    ctx.lineTo(25 + bladeLen, -2);
+    ctx.lineTo(31 + bladeLen, 0);
+    ctx.lineTo(25 + bladeLen, 2);
+    ctx.lineTo(25, 4);
+    ctx.closePath();
+    ctx.fillStyle = skin.bladeColor;
+    ctx.fill();
+
+    // Glowing Edge
+    ctx.strokeStyle = skin.color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawFighter(f, isPlayer) {
+    const skin = isPlayer ? getEquippedSkin() : { color: f.color, bladeColor: "#ffccd5", hiltColor: "#590d22", reachBonus: 0 };
+
+    ctx.save();
+    ctx.translate(f.x, f.y);
+
+    // Ground Drop Shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(0, f.radius * 0.75, f.radius * 1.05, f.radius * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Target Lock Reticle in Arena
+    if (gameState === "ARENA" && ball.target === f) {
+      ctx.save();
+      ctx.rotate(globalTime * 2);
+      ctx.beginPath();
+      ctx.arc(0, 0, f.radius + 14, 0, Math.PI * 2);
+      ctx.strokeStyle = "#ff4500";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 6]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Rotate body to facing direction
+    ctx.save();
+    ctx.rotate(f.facingAngle);
+
+    // Animated Shoulders / Arms
+    const armSwing = Math.sin(f.walkCycle) * 4;
+    ctx.fillStyle = "#1f2433";
+    ctx.strokeStyle = skin.color;
+    ctx.lineWidth = 2;
+    // Left Shoulder
+    ctx.beginPath(); ctx.arc(2 + armSwing, -f.radius + 1, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Right Shoulder
+    ctx.beginPath(); ctx.arc(2 - armSwing, f.radius - 1, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Sword & Slash Wave
+    const isSwinging = f.parryActive > 0;
+    const swingProgress = isSwinging ? 1 - (f.parryActive / f.parryMax) : 0;
+    drawDetailedSword(skin, isSwinging, swingProgress);
+
+    if (isSwinging) {
+      const slashRadius = f.radius + 28 + skin.reachBonus;
+      const slashGrad = ctx.createRadialGradient(0, 0, f.radius + 6, 0, 0, slashRadius + 6);
+      slashGrad.addColorStop(0, "transparent");
+      slashGrad.addColorStop(0.6, skin.color + "88");
+      slashGrad.addColorStop(1, "#ffffff");
+
+      ctx.beginPath();
+      ctx.arc(0, 0, slashRadius, -1.2, 1.2);
+      ctx.strokeStyle = slashGrad;
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+
+    // Armored Torso / Cloak
+    const bodyGrad = ctx.createRadialGradient(-4, -4, 3, 0, 0, f.radius);
+    bodyGrad.addColorStop(0, skin.color);
+    bodyGrad.addColorStop(1, "#141824");
+    ctx.beginPath();
+    ctx.arc(0, 0, f.radius, 0, Math.PI * 2);
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    // Helmet / Head & Glowing Visor Eyes
+    ctx.beginPath();
+    ctx.arc(2, 0, f.radius * 0.62, 0, Math.PI * 2);
+    ctx.fillStyle = "#0f121a";
+    ctx.fill();
+
+    // Glowing Eyes
+    ctx.fillStyle = isPlayer ? "#00ffcc" : "#ffea00";
+    ctx.beginPath(); ctx.ellipse(8, -4, 2.5, 1.8, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(8, 4, 2.5, 1.8, -0.2, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore(); // End facing rotation
+
+    // Name & Level Plate
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "#000";
+    ctx.shadowBlur = 4;
+    const label = isPlayer ? `YOU • Lv.${getSwordLevel()}` : f.name;
+    ctx.fillText(label, 0, -f.radius - 16);
+
+    ctx.restore();
+
+    // Draw Animated Winged Pet if Player owns one
+    if (isPlayer && saveData.pet) {
+      drawAnimatedPet(f);
+    }
+  }
+
+  function drawAnimatedPet(owner) {
+    const pet = saveData.pet;
+    const px = owner.x + Math.cos(owner.petOrbitAngle) * 38;
+    const py = owner.y + Math.sin(owner.petOrbitAngle) * 38 + Math.sin(globalTime * 5) * 3;
+    const flap = Math.sin(globalTime * 12) * 6;
+
+    ctx.save();
+    ctx.translate(px, py);
+
+    // Flapping Wings
+    ctx.fillStyle = pet.wingColor || "#ffd700";
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(-14, -8 + flap);
+    ctx.lineTo(-10, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(4, 0);
+    ctx.lineTo(14, -8 + flap);
+    ctx.lineTo(10, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Pet Body
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fillStyle = pet.color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+
+    // Cute Glowing Eyes
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(-3, -2, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(3, -2, 2, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawMagmaBall() {
+    ctx.save();
+    ctx.translate(ball.x, ball.y);
+
+    // Intense Heat Aura
+    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, ball.radius * 2.8);
+    glow.addColorStop(0, "rgba(255, 240, 120, 0.95)");
+    glow.addColorStop(0.45, "rgba(255, 75, 0, 0.65)");
+    glow.addColorStop(1, "rgba(255, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, ball.radius * 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Molten Lava Sphere
+    const coreGrad = ctx.createRadialGradient(-4, -4, 2, 0, 0, ball.radius);
+    coreGrad.addColorStop(0, "#ffffff");
+    coreGrad.addColorStop(0.45, "#ffae00");
+    coreGrad.addColorStop(0.85, "#ff2a00");
+    coreGrad.addColorStop(1, "#7f0000");
+
+    ctx.beginPath();
+    ctx.arc(0, 0, ball.radius, 0, Math.PI * 2);
+    ctx.fillStyle = coreGrad;
+    ctx.fill();
+
+    // Rotating Dark Volcanic Crust Plates
+    ctx.rotate(ball.spin);
+    ctx.fillStyle = "#2b0902";
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate((Math.PI * 2) / 3);
+      ctx.beginPath();
+      ctx.arc(ball.radius * 0.55, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.save();
+    if (screenShake > 0) {
+      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+
+    if (gameState === "LOBBY") {
+      drawLobby();
+      drawFighter(player, true);
+    } else {
+      drawArena();
+      drawFighter(player, true);
+      drawFighter(bot, false);
+      drawMagmaBall();
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = p.life / p.maxLife;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating Text
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = ft.life / 48;
+      ctx.fillStyle = ft.color;
+      ctx.font = "bold 15px sans-serif";
+      ctx.textAlign = "center";
+      ctx.shadowColor = "#000";
+      ctx.shadowBlur = 4;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  updateTopHUD();
+  loop();
+</script>
+</body>
+</html>
